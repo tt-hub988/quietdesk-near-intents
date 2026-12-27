@@ -36,9 +36,30 @@ const INITIAL_CONFIG: AgentPolicyConfig = {
   refundAccount: 'arb-desk-01.near',
 }
 
+const VALID_TABS: TabId[] = ['firewall', 'payloads', 'architecture', 'readiness']
+const VALID_MODES = ['public', 'foreign-confidential', 'embedded-confidential'] as const
+
+function readInitialState(): { tab: TabId; config: AgentPolicyConfig } {
+  const params = new URLSearchParams(window.location.search)
+  const rawTab = params.get('tab') as TabId | null
+  const rawMode = params.get('mode')
+  const rawAmount = Number(params.get('amount'))
+  return {
+    tab: rawTab && VALID_TABS.includes(rawTab) ? rawTab : 'firewall',
+    config: {
+      ...INITIAL_CONFIG,
+      ...(rawMode && (VALID_MODES as readonly string[]).includes(rawMode)
+        ? { mode: rawMode as AgentPolicyConfig['mode'] }
+        : {}),
+      ...(Number.isFinite(rawAmount) && rawAmount > 0 ? { amountTokens: rawAmount } : {}),
+    },
+  }
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabId>('firewall')
-  const [config, setConfig] = useState<AgentPolicyConfig>(INITIAL_CONFIG)
+  const initial = useMemo(() => readInitialState(), [])
+  const [activeTab, setActiveTab] = useState<TabId>(initial.tab)
+  const [config, setConfig] = useState<AgentPolicyConfig>(initial.config)
   const evaluation = useMemo(() => evaluatePolicy(config), [config])
 
   return (
